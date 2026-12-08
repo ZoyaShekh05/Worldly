@@ -1,5 +1,5 @@
 import axios from 'axios';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import CountryCard from '../component/CountryCard';
 import Navbar from '../component/Navbar';
 import Hero from '../component/Hero';
@@ -18,6 +18,7 @@ function Home() {
     const [search, setSearch] = useState('');
     const [region, setRegion] = useState('All');
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const observerRef = useRef(null);
 
 
     // Saari countries ek baar fetch hongi, Load More sirf slice badhayega
@@ -36,6 +37,9 @@ function Home() {
             setLoading(false);
         }
     }
+
+
+    
 
     useEffect(() => {
         getCountry();
@@ -65,6 +69,42 @@ function Home() {
         setSearch('');
         setRegion('All');
     }
+
+
+    useEffect(() => {
+        if (loading || error) return;
+
+        if (visibleCount >= filteredCountries.length) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0].isIntersecting) {
+                    setVisibleCount((prev) =>
+                        Math.min(prev + PAGE_SIZE, filteredCountries.length)
+                    );
+                }
+            },
+            {
+                threshold: 0.1,
+            }
+        );
+
+        const currentElement = observerRef.current;
+
+        if (currentElement) {
+            observer.observe(currentElement);
+        }
+
+        return () => {
+            if (currentElement) {
+                observer.unobserve(currentElement);
+            }
+
+            observer.disconnect();
+        };
+
+    }, [visibleCount, filteredCountries.length, loading, error]);
+
 
     return (
 
@@ -165,17 +205,18 @@ function Home() {
 
                         </div>
 
+
                         {visibleCount < filteredCountries.length && (
-                            <div className="mt-10 flex justify-center">
-                                <button
-                                    type="button"
-                                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                                    className="rounded-full bg-blue-600 px-8 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-700"
-                                >
-                                    Load More
-                                </button>
+                            <div
+                                ref={observerRef}
+                                className="mt-10 flex justify-center py-8"
+                            >
+                                <p className="text-sm font-medium text-slate-500">
+                                    Loading more countries...
+                                </p>
                             </div>
                         )}
+                        
                     </>
 
                 ) : (
